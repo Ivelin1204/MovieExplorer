@@ -93,7 +93,8 @@
   border: 1px solid var(--aisle);
   background: rgba(33, 21, 32, 0.75);
   color: var(--screen);
-  font: 500 15px var(--body);
+  /* 16px or more: iPhone zooms the whole page when an input below 16px gets focus */
+  font: 500 16px var(--body);
   transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
   -webkit-appearance: none;
   appearance: none;
