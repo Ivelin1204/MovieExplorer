@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Hero from '../components/Hero';
 import GenreRail from '../components/GenreRail';
 import MovieGrid, { MovieGridSkeleton } from '../components/MovieGrid';
 import useSlowHint from '../hooks/useSlowHint';
+import { scrollToTarget } from '../utils/smoothScroll';
 import { searchMovies, discoverByGenre, getGenres, getNowPlaying } from '../api';
 
 function mergeUnique(prev, next) {
@@ -61,10 +62,13 @@ function usePagedMovies(fetchPage, key) {
     }
   }
 
+  const status = fetchPage && state.status === 'idle' ? 'loading' : state.status;
+
   return {
     ...state,
+    status,
     loadingMore,
-    hasMore: state.status === 'done' && state.page < state.totalPages,
+    hasMore: status === 'done' && state.page < state.totalPages,
     loadMore,
     retry: () => setAttempt((a) => a + 1),
   };
@@ -121,6 +125,15 @@ export default function Home() {
       ? (page) => discoverByGenre(genre, page)
       : null;
   const results = usePagedMovies(fetchResults, query ? `q:${query}` : genre ? `g:${genre}` : '');
+
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    scrollToTarget(0);
+  }, [query, genre]);
 
   function selectGenre(id) {
     setSearchParams(id ? { genre: id } : {});

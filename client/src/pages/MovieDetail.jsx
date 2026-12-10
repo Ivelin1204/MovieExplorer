@@ -4,6 +4,7 @@ import Trailer from '../components/Trailer';
 import Trivia from '../components/Trivia';
 import { ArrowLeftIcon, PlayIcon, StarIcon } from '../components/Icons';
 import useSlowHint from '../hooks/useSlowHint';
+import { scrollToTarget } from '../utils/smoothScroll';
 import { getMovieDetails } from '../api';
 import { formatCount, formatDate, formatRating, formatRuntime } from '../utils/format';
 
@@ -91,7 +92,11 @@ export default function MovieDetail() {
 
   function watchTrailer() {
     setPlaying(true);
-    trailerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const el = trailerRef.current;
+    if (!el) return;
+    const header = 72;
+    const room = window.innerHeight - header - el.offsetHeight;
+    scrollToTarget(el, { offset: -header - Math.max(16, room / 2) });
   }
 
   const runtime = formatRuntime(movie.runtime);
@@ -171,7 +176,7 @@ export default function MovieDetail() {
         {movie.cast.length > 0 && (
           <section className="detail__section" aria-labelledby="cast-title">
             <h2 id="cast-title">Cast</h2>
-            <ul className="cast">
+            <ul className="cast" data-lenis-prevent-horizontal>
               {movie.cast.map((actor) => (
                 <li className="cast__person" key={actor.id}>
                   {actor.profileUrl ? (

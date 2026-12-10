@@ -49,7 +49,7 @@ export default function GenreRail({ genres, value, onChange }) {
       <button type="button" className="genre-rail__arrow genre-rail__arrow--start" onClick={() => scrollBy(-1)} tabIndex={-1} aria-hidden="true">
         <ChevronIcon direction="left" />
       </button>
-      <div className="genre-rail__scroller" ref={scrollerRef}>
+      <div className="genre-rail__scroller" ref={scrollerRef} data-lenis-prevent-horizontal>
         {items.map((genre, i) => {
           const active = value !== null && String(value || '') === String(genre.id);
           return (
