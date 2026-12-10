@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { StarIcon } from './Icons';
 import { formatRating } from '../utils/format';
 
-const SLIDE_MS = 8000;
+const SLIDE_MS = 5000;
 const MAX_SLIDES = 5;
 
 function prefersReducedMotion() {
@@ -55,12 +55,6 @@ export default function Hero({ movies, status }) {
       className="hero"
       aria-roledescription="carousel"
       aria-label="Featured movies in cinemas now"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);
-      }}
     >
       <div className="hero__stage" aria-hidden="true">
         {slides.map((m, i) => (
