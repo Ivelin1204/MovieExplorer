@@ -1438,24 +1438,112 @@
 /* ---------- Footer ---------- */
 
 .site-footer {
+  position: relative;
   border-top: 1px solid var(--aisle);
+  background:
+    radial-gradient(60% 120% at 15% 0%, rgba(255, 179, 71, 0.07), transparent 70%),
+    var(--velvet);
   color: var(--dim);
-  font-size: 13px;
 }
 
-.site-footer p {
+.site-footer__inner {
   max-width: var(--max);
   margin: 0 auto;
-  padding: 32px var(--gutter) 40px;
+  padding: clamp(56px, 8vw, 96px) var(--gutter) 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 48px clamp(32px, 5vw, 80px);
 }
 
-.site-footer a {
+.site-footer__brand .logo__mark {
+  width: 36px;
+  height: 36px;
+}
+
+.site-footer__brand .logo__word {
+  display: inline;
+  font-size: 36px;
+}
+
+.site-footer__brand p {
+  max-width: 34ch;
+  margin: 18px 0 28px;
+  color: var(--dust);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.site-footer__col h2 {
+  margin-bottom: 18px;
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.site-footer__col ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-footer__col a,
+.site-footer__col button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--dust);
+  font: 600 16px var(--body);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.site-footer__col a:hover,
+.site-footer__col button:hover {
+  color: var(--bulb);
+}
+
+.site-footer__bottom {
+  width: min(calc(var(--max) - 2 * var(--gutter)), calc(100% - 2 * var(--gutter)));
+  margin: 0 auto;
+  padding: 24px 0 32px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 32px;
+  border-top: 1px solid rgba(62, 43, 56, 0.6);
+  font-size: 14px;
+}
+
+.site-footer__bottom a {
   color: var(--dust);
   font-weight: 600;
 }
 
-.site-footer a:hover {
+.site-footer__bottom a:hover {
   color: var(--bulb);
+}
+
+@media (max-width: 860px) {
+  .site-footer__inner {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .site-footer__brand {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 480px) {
+  .site-footer__inner {
+    gap: 40px 24px;
+  }
+
+  .site-footer__brand .logo__word {
+    font-size: 30px;
+  }
 }
 
 /* ---------- Back to top ---------- */
