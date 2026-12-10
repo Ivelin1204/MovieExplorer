@@ -118,4 +118,17 @@ async function getMovieDetails(id) {
   };
 }
 
-module.exports = { searchMovies, getMovieDetails, getGenres, discoverByGenre, getNowPlaying };
+// Only the trailer, for hover previews: one small TMDB call and no YouTube
+// search, so hovering over many cards costs no YouTube API quota.
+async function getTrailerKey(id) {
+  const data = await tmdbFetch(`/movie/${id}/videos`);
+  const videos = (data.results || []).filter((v) => v.site === 'YouTube');
+  const trailer =
+    videos.find((v) => v.type === 'Trailer' && v.official) ||
+    videos.find((v) => v.type === 'Trailer') ||
+    videos.find((v) => v.type === 'Teaser') ||
+    videos[0];
+  return trailer ? trailer.key : null;
+}
+
+module.exports = { searchMovies, getMovieDetails, getGenres, discoverByGenre, getNowPlaying, getTrailerKey };

@@ -28,3 +28,7 @@ export function discoverByGenre(genreId, page = 1) {
 export function getNowPlaying(page = 1) {
   return request(`/movies/now-playing?page=${page}`);
 }
+
+export function getTrailerKey(id) {
+  return request(`/movies/${id}/trailer`);
+}

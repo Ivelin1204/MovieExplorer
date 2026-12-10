@@ -48,6 +48,16 @@ router.get('/now-playing', async (req, res) => {
   }
 });
 
+router.get('/:id/trailer', async (req, res) => {
+  try {
+    const key = await tmdb.getTrailerKey(req.params.id);
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.json({ key });
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});
+
 router.get('/:id', async (req, res) => {
   try {
     const movie = await tmdb.getMovieDetails(req.params.id);

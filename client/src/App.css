@@ -1839,3 +1839,73 @@
     opacity: 1;
   }
 }
+
+/* ---------- Card hover: muted trailer preview ---------- */
+
+.movie-card__wait {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 3;
+  height: 3px;
+  width: 100%;
+  background: var(--bulb);
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.movie-card--waiting .movie-card__wait {
+  opacity: 1;
+  transform: scaleX(1);
+  transition: transform 0.9s linear;
+}
+
+.movie-card__preview {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+
+.movie-card__preview.is-ready {
+  opacity: 1;
+}
+
+/* A 16:9 video filling a 2:3 poster: as tall as the card, centred, sides cropped */
+.movie-card__preview iframe {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 100%;
+  aspect-ratio: 16 / 9;
+  width: auto;
+  border: 0;
+  transform: translate(-50%, -50%) scale(1.15);
+}
+
+.movie-card__muted {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(23, 15, 21, 0.78);
+  color: var(--screen);
+}
+
+.movie-card__rating {
+  z-index: 2;
+}
+
+.movie-card--playing .movie-card__poster img {
+  transform: none;
+}

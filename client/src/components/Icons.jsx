@@ -81,3 +81,12 @@ export function ArrowUpIcon(props) {
     </svg>
   );
 }
+
+export function VolumeOffIcon(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M11 5 6 9H3v6h3l5 4z" />
+      <path d="m22 9-6 6M16 9l6 6" />
+    </svg>
+  );
+}
