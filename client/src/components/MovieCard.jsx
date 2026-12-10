@@ -1,41 +1,8 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { StarIcon, VolumeOffIcon } from './Icons';
+import { StarIcon } from './Icons';
+import TrailerPreview from './TrailerPreview';
 import useTrailerPreview from '../hooks/useTrailerPreview';
 import { formatRating } from '../utils/format';
-
-function TrailerPreview({ youtubeKey }) {
-  const [ready, setReady] = useState(false);
-  const params = new URLSearchParams({
-    autoplay: '1',
-    mute: '1',
-    controls: '0',
-    playsinline: '1',
-    loop: '1',
-    playlist: youtubeKey,
-    rel: '0',
-    modestbranding: '1',
-    iv_load_policy: '3',
-    disablekb: '1',
-    start: '4',
-  });
-
-  return (
-    <div className={`movie-card__preview${ready ? ' is-ready' : ''}`} aria-hidden="true">
-      <iframe
-        src={`https://www.youtube-nocookie.com/embed/${youtubeKey}?${params}`}
-        title="Trailer preview"
-        tabIndex={-1}
-        allow="autoplay; encrypted-media"
-        // The player paints black for a moment before the video starts.
-        onLoad={() => setTimeout(() => setReady(true), 700)}
-      />
-      <span className="movie-card__muted">
-        <VolumeOffIcon width={14} height={14} />
-      </span>
-    </div>
-  );
-}
 
 export default function MovieCard({ movie, index = 0 }) {
   const preview = useTrailerPreview(movie.id);
@@ -55,7 +22,13 @@ export default function MovieCard({ movie, index = 0 }) {
             <span>{movie.title}</span>
           </div>
         )}
-        {preview.phase === 'playing' && <TrailerPreview youtubeKey={preview.key} />}
+        {(preview.phase === 'loading' || preview.phase === 'playing') && (
+          <TrailerPreview
+            youtubeKey={preview.key}
+            visible={preview.phase === 'playing'}
+            onReady={preview.onReady}
+          />
+        )}
         {movie.rating > 0 && (
           <span className="movie-card__rating">
             <StarIcon width={12} height={12} />

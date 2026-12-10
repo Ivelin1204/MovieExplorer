@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { getTrailerKey } from '../api';
 
-const HOVER_DELAY_MS = 900;
+// Short pause before anything loads, so sweeping the mouse across the grid
+// does not start a player in every card it passes.
+const HOVER_DELAY_MS = 450;
 
 // Trailer keys already looked up (null = this movie has none). Shared by all
 // cards so hovering the same movie twice costs nothing.
@@ -33,8 +35,11 @@ function canPreview(e) {
   );
 }
 
-// Hover a card with the mouse for a moment and its trailer starts, muted.
-// States: idle -> waiting (bar fills while the key loads) -> playing.
+// Hover a card with the mouse and its trailer starts, muted.
+//   idle    -> nothing
+//   waiting -> bar fills, trailer key loading
+//   loading -> player mounted but invisible while YouTube shows its controls
+//   playing -> video visible
 export default function useTrailerPreview(movieId) {
   const [state, setState] = useState({ phase: 'idle', key: null });
   const hovering = useRef(false);
@@ -51,7 +56,7 @@ export default function useTrailerPreview(movieId) {
     timer.current = setTimeout(async () => {
       const key = await keyPromise;
       if (!hovering.current) return;
-      setState(key ? { phase: 'playing', key } : { phase: 'idle', key: null });
+      setState(key ? { phase: 'loading', key } : { phase: 'idle', key: null });
     }, HOVER_DELAY_MS);
   }
 
@@ -61,5 +66,9 @@ export default function useTrailerPreview(movieId) {
     setState({ phase: 'idle', key: null });
   }
 
-  return { ...state, handlers: { onPointerEnter, onPointerLeave } };
+  function onReady() {
+    if (hovering.current) setState((s) => (s.phase === 'loading' ? { ...s, phase: 'playing' } : s));
+  }
+
+  return { ...state, onReady, handlers: { onPointerEnter, onPointerLeave } };
 }

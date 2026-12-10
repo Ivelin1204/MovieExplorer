@@ -1856,10 +1856,13 @@
   pointer-events: none;
 }
 
-.movie-card--waiting .movie-card__wait {
+/* Fills while the key loads and the player starts behind the poster; it eases
+   towards the end and the video fades in when it is ready. */
+.movie-card--waiting .movie-card__wait,
+.movie-card--loading .movie-card__wait {
   opacity: 1;
-  transform: scaleX(1);
-  transition: transform 0.9s linear;
+  transform: scaleX(0.96);
+  transition: transform 4.2s cubic-bezier(0.2, 0.6, 0.35, 1);
 }
 
 .movie-card__preview {
