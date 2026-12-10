@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // iPhone/iPad Safari zooms in when a text field gets focus. maximum-scale=1
+      // stops that auto-zoom; iOS still lets people pinch-zoom, so it is only
+      // added there (on Android it would block pinch-zoom).
+      if (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        var vp = document.querySelector('meta[name="viewport"]');
+        vp.setAttribute('content', vp.getAttribute('content') + ', maximum-scale=1');
+      }
+    </script>
     <meta name="theme-color" content="#170f15" />
     <meta name="description" content="Find a movie, read about it, watch the trailer and test what you know." />
     <link rel="preconnect" href="https://image.tmdb.org" />
