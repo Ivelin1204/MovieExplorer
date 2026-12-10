@@ -1886,7 +1886,8 @@
   aspect-ratio: 16 / 9;
   width: auto;
   border: 0;
-  transform: translate(-50%, -50%) scale(1.15);
+  /* scaled up so YouTube's title bar and "More videos" strip fall outside the card */
+  transform: translate(-50%, -50%) scale(1.32);
 }
 
 .movie-card__muted {
