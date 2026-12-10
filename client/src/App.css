@@ -223,6 +223,13 @@
   color: var(--bulb);
 }
 
+.btn--caps {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .btn:disabled {
   opacity: 0.6;
   cursor: default;

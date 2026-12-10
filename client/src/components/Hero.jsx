@@ -82,7 +82,7 @@ export default function Hero({ movies, status }) {
           {movie.year && <span>{movie.year}</span>}
         </div>
         {movie.overview && <p className="hero__overview">{movie.overview}</p>}
-        <Link to={`/movie/${movie.id}`} className="btn btn--primary">
+        <Link to={`/movie/${movie.id}`} className="btn btn--primary btn--caps">
           See details and trailer
         </Link>
       </div>
