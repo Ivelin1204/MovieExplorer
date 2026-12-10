@@ -1,8 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { CloseIcon, ReelIcon, SearchIcon, StarIcon } from './Icons';
+import MarqueeBulbs from './MarqueeBulbs';
 import useLiveSearch from '../hooks/useLiveSearch';
+import useTypewriter from '../hooks/useTypewriter';
 import { formatRating } from '../utils/format';
+
+const IDEAS = ['Dune', 'Spider-Man', 'Inception', 'Interstellar', 'The Matrix', 'Oppenheimer', 'Gladiator'];
+
+function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 export default function Header() {
   const [searchParams] = useSearchParams();
@@ -17,6 +25,10 @@ export default function Header() {
   const [activeIndex, setActiveIndex] = useState(-1);
   const [scrolled, setScrolled] = useState(false);
   const live = useLiveSearch(value);
+  const [focused, setFocused] = useState(false);
+  const [reduced] = useState(prefersReducedMotion);
+  const showIdeas = !focused && !value && !reduced;
+  const idea = useTypewriter(IDEAS, showIdeas);
 
   // Keep the field in step with the URL (back/forward, clicking the logo).
   useEffect(() => {
@@ -120,12 +132,13 @@ export default function Header() {
         </Link>
 
         <form ref={formRef} className={`search${showPanel ? ' is-open' : ''}`} role="search" onSubmit={handleSubmit}>
+          <MarqueeBulbs lit={focused || Boolean(value)} />
           <SearchIcon className="search__icon" />
           <input
             ref={inputRef}
             type="search"
             className="search__input"
-            placeholder="Search for a movie"
+            placeholder={showIdeas ? '' : 'Search for a movie'}
             aria-label="Search for a movie"
             role="combobox"
             aria-autocomplete="list"
@@ -138,9 +151,18 @@ export default function Header() {
               setValue(e.target.value);
               setOpen(true);
             }}
-            onFocus={() => setOpen(true)}
+            onFocus={() => {
+              setFocused(true);
+              setOpen(true);
+            }}
+            onBlur={() => setFocused(false)}
             onKeyDown={handleKeyDown}
           />
+          {showIdeas && (
+            <span className="search__idea" aria-hidden="true">
+              Try “<span className="search__idea-word">{idea}</span><span className="search__caret" />”
+            </span>
+          )}
           {value ? (
             <button type="button" className="search__clear" onClick={clear} aria-label="Clear search">
               <CloseIcon width={16} height={16} />

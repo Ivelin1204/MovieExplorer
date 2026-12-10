@@ -114,9 +114,8 @@
 
 .search__input:focus {
   outline: none;
-  border-color: var(--bulb);
+  border-color: #5a4252;
   background: var(--seat);
-  box-shadow: 0 0 0 4px rgba(255, 179, 71, 0.15);
 }
 
 .search:focus-within .search__icon {
@@ -1627,7 +1626,6 @@
 }
 
 .search.is-open .search__input {
-  border-color: var(--bulb);
   background: var(--seat);
 }
 
@@ -1753,5 +1751,91 @@
     right: 12px;
     max-height: calc(100vh - var(--header-h) - 16px);
     max-height: calc(100dvh - var(--header-h) - 16px);
+  }
+}
+
+/* ---------- Search: marquee bulbs + typed ideas ---------- */
+
+.marquee {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.marquee__set {
+  fill: none;
+  stroke: #4a3442;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-dasharray: 0 2;
+  transition: stroke 0.35s ease;
+}
+
+.marquee__set--b {
+  stroke-dashoffset: -1;
+}
+
+.marquee.is-lit .marquee__set {
+  stroke: var(--bulb);
+}
+
+/* Classic marquee chase: the two sets of bulbs take turns being bright */
+.marquee.is-lit .marquee__set--a {
+  animation: bulbs-a 0.9s steps(1) infinite;
+}
+
+.marquee.is-lit .marquee__set--b {
+  animation: bulbs-b 0.9s steps(1) infinite;
+}
+
+@keyframes bulbs-a {
+  0% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+@keyframes bulbs-b {
+  0% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+.search__idea {
+  position: absolute;
+  left: 46px;
+  right: 44px;
+  top: 50%;
+  transform: translateY(-50%);
+  overflow: hidden;
+  color: var(--dim);
+  font: 500 16px var(--body);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.search__idea-word {
+  color: var(--screen);
+}
+
+.search__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 1px;
+  vertical-align: -0.18em;
+  background: var(--bulb);
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+@keyframes caret-blink {
+  50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee.is-lit .marquee__set--a,
+  .marquee.is-lit .marquee__set--b {
+    animation: none;
+    opacity: 1;
   }
 }
