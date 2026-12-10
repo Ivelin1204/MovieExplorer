@@ -17,7 +17,8 @@ export function generateTrivia(movie) {
 
   if (movie.year) {
     const yearNum = Number(movie.year);
-    const decoyYears = shuffle([yearNum - 2, yearNum - 1, yearNum + 1, yearNum + 3])
+    const thisYear = new Date().getFullYear();
+    const decoyYears = shuffle([-4, -3, -2, -1, 1, 2, 3].map((d) => yearNum + d).filter((y) => y <= thisYear))
       .slice(0, 3)
       .map(String);
     questions.push(buildQuestion(`What year was "${movie.title}" released?`, movie.year, decoyYears));

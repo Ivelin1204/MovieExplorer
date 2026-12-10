@@ -1,166 +1,176 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import SearchBar from '../components/SearchBar';
-import GenreSidebar from '../components/GenreSidebar';
-import MovieGrid from '../components/MovieGrid';
+import Hero from '../components/Hero';
+import GenreRail from '../components/GenreRail';
+import MovieGrid, { MovieGridSkeleton } from '../components/MovieGrid';
+import useSlowHint from '../hooks/useSlowHint';
 import { searchMovies, discoverByGenre, getGenres, getNowPlaying } from '../api';
 
-export default function Home() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const initialQuery = searchParams.get('q') || '';
-  const initialGenre = searchParams.get('genre') || '';
+function mergeUnique(prev, next) {
+  const seen = new Set(prev.map((m) => m.id));
+  return [...prev, ...next.filter((m) => !seen.has(m.id))];
+}
 
-  const [genres, setGenres] = useState([]);
-  const [selectedGenre, setSelectedGenre] = useState(initialGenre);
-  const [mode, setMode] = useState(initialGenre ? 'genre' : 'search');
-  const [movies, setMovies] = useState([]);
-  const [status, setStatus] = useState(initialQuery || initialGenre ? 'loading' : 'idle');
-  const [error, setError] = useState(null);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+// One paged list of movies: first page, "load more", loading and error state.
+function usePagedMovies(fetchPage, key) {
+  const [state, setState] = useState({ movies: [], page: 0, totalPages: 1, total: 0, status: 'idle' });
   const [loadingMore, setLoadingMore] = useState(false);
-
-  const [suggestions, setSuggestions] = useState([]);
-  const [suggestionsStatus, setSuggestionsStatus] = useState('loading');
-  const [suggestionsPage, setSuggestionsPage] = useState(1);
-  const [suggestionsTotalPages, setSuggestionsTotalPages] = useState(1);
-  const [loadingMoreSuggestions, setLoadingMoreSuggestions] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    getGenres()
-      .then((data) => setGenres(data.genres))
-      .catch(() => setGenres([]));
-
-    getNowPlaying()
+    if (!fetchPage) {
+      setState({ movies: [], page: 0, totalPages: 1, total: 0, status: 'idle' });
+      return undefined;
+    }
+    let ignore = false;
+    setState((s) => ({ ...s, movies: [], status: 'loading' }));
+    fetchPage(1)
       .then((data) => {
-        setSuggestions(data.results);
-        setSuggestionsPage(data.page);
-        setSuggestionsTotalPages(data.totalPages);
-        setSuggestionsStatus('done');
+        if (ignore) return;
+        setState({
+          movies: mergeUnique([], data.results),
+          page: data.page,
+          totalPages: data.totalPages,
+          total: data.totalResults ?? data.results.length,
+          status: 'done',
+        });
       })
-      .catch(() => setSuggestionsStatus('error'));
-  }, []);
+      .catch(() => {
+        if (!ignore) setState((s) => ({ ...s, status: 'error' }));
+      });
+    return () => {
+      ignore = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, attempt]);
 
-  async function runSearch(query) {
-    setMode('search');
-    setSelectedGenre('');
-    setSearchParams({ q: query });
-    setStatus('loading');
-    setError(null);
-    try {
-      const data = await searchMovies(query);
-      setMovies(data.results);
-      setPage(data.page);
-      setTotalPages(data.totalPages);
-      setStatus('done');
-    } catch (err) {
-      setError(err.message);
-      setStatus('error');
-    }
-  }
-
-  async function runGenre(genreId) {
-    setMode('genre');
-    setSelectedGenre(genreId);
-    if (!genreId) {
-      setSearchParams({});
-      setMovies([]);
-      setStatus('idle');
-      return;
-    }
-    setSearchParams({ genre: genreId });
-    setStatus('loading');
-    setError(null);
-    try {
-      const data = await discoverByGenre(genreId);
-      setMovies(data.results);
-      setPage(data.page);
-      setTotalPages(data.totalPages);
-      setStatus('done');
-    } catch (err) {
-      setError(err.message);
-      setStatus('error');
-    }
-  }
-
-  async function loadMoreMovies() {
+  async function loadMore() {
     setLoadingMore(true);
     try {
-      const nextPage = page + 1;
-      const data = mode === 'genre'
-        ? await discoverByGenre(selectedGenre, nextPage)
-        : await searchMovies(searchParams.get('q') || '', nextPage);
-      setMovies((prev) => [...prev, ...data.results]);
-      setPage(data.page);
-      setTotalPages(data.totalPages);
-    } catch (err) {
-      setError(err.message);
+      const data = await fetchPage(state.page + 1);
+      setState((s) => ({
+        ...s,
+        movies: mergeUnique(s.movies, data.results),
+        page: data.page,
+        totalPages: data.totalPages,
+      }));
+    } catch {
+      // Keep what we have; the button stays so the visitor can try again.
     } finally {
       setLoadingMore(false);
     }
   }
 
-  async function loadMoreSuggestions() {
-    setLoadingMoreSuggestions(true);
-    try {
-      const nextPage = suggestionsPage + 1;
-      const data = await getNowPlaying(nextPage);
-      setSuggestions((prev) => [...prev, ...data.results]);
-      setSuggestionsPage(data.page);
-      setSuggestionsTotalPages(data.totalPages);
-    } catch {
-      // ignore — suggestions are best-effort
-    } finally {
-      setLoadingMoreSuggestions(false);
-    }
-  }
+  return {
+    ...state,
+    loadingMore,
+    hasMore: state.status === 'done' && state.page < state.totalPages,
+    loadMore,
+    retry: () => setAttempt((a) => a + 1),
+  };
+}
 
+function LoadMore({ list }) {
+  if (!list.hasMore) return null;
+  return (
+    <button type="button" className="btn btn--ghost load-more" onClick={list.loadMore} disabled={list.loadingMore}>
+      {list.loadingMore ? 'Loading more…' : 'Show more movies'}
+    </button>
+  );
+}
+
+function SlowHint({ active }) {
+  const slow = useSlowHint(active);
+  if (!slow) return null;
+  return (
+    <p className="notice" role="status">
+      The movie server is waking up. The first load can take up to a minute.
+    </p>
+  );
+}
+
+function ErrorState({ onRetry }) {
+  return (
+    <div className="empty-state">
+      <h3>Couldn’t reach the movie server</h3>
+      <p>Check your connection, then try again.</p>
+      <button type="button" className="btn btn--ghost" onClick={onRetry}>Try again</button>
+    </div>
+  );
+}
+
+export default function Home() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get('q') || '';
+  const genre = searchParams.get('genre') || '';
+  const browsing = Boolean(query || genre);
+
+  const [genres, setGenres] = useState([]);
   useEffect(() => {
-    if (initialGenre) runGenre(initialGenre);
-    else if (initialQuery) runSearch(initialQuery);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    getGenres()
+      .then((data) => setGenres(data.genres || []))
+      .catch(() => setGenres([]));
   }, []);
 
+  const fetchNowPlaying = useCallback((page) => getNowPlaying(page), []);
+  const nowPlaying = usePagedMovies(fetchNowPlaying, 'now-playing');
+
+  const fetchResults = query
+    ? (page) => searchMovies(query, page)
+    : genre
+      ? (page) => discoverByGenre(genre, page)
+      : null;
+  const results = usePagedMovies(fetchResults, query ? `q:${query}` : genre ? `g:${genre}` : '');
+
+  function selectGenre(id) {
+    setSearchParams(id ? { genre: id } : {});
+  }
+
+  const genreName = genres.find((g) => String(g.id) === genre)?.name;
+
   return (
-    <>
-      <GenreSidebar genres={genres} value={selectedGenre} onChange={runGenre} />
+    <div className="home">
+      {!browsing && <Hero movies={nowPlaying.movies} status={nowPlaying.status} />}
 
-      <div className="page page--has-sidebar">
-        <h1>Movie Explorer</h1>
-        <p className="subtitle">Search movies, view details, watch trailers, and test your knowledge.</p>
+      <div className={`page${browsing ? ' page--browsing' : ''}`}>
+        <GenreRail genres={genres} value={query ? null : genre} onChange={selectGenre} />
 
-        <div className="controls-row">
-          <SearchBar initialValue={initialQuery} onSearch={runSearch} />
-        </div>
+        {browsing ? (
+          <section className="results" aria-busy={results.status === 'loading'}>
+            <header className="section-head">
+              <h2>{query ? <>Results for “{query}”</> : genreName || 'Genre'}</h2>
+              {results.status === 'done' && results.total > 0 && (
+                <p className="section-head__count">
+                  {query ? `${results.total.toLocaleString('en')} movies` : 'Most popular first'}
+                </p>
+              )}
+            </header>
 
-        {status === 'loading' && <p>Loading...</p>}
-        {status === 'error' && <p className="error">{error}</p>}
-        {status === 'done' && movies.length === 0 && <p>No results found.</p>}
-        {status !== 'idle' && (
-          <>
-            <MovieGrid movies={movies} />
-            {status === 'done' && page < totalPages && (
-              <button className="load-more" onClick={loadMoreMovies} disabled={loadingMore}>
-                {loadingMore ? 'Loading...' : 'Load more'}
-              </button>
+            <SlowHint active={results.status === 'loading'} />
+            {results.status === 'loading' && <MovieGridSkeleton />}
+            {results.status === 'error' && <ErrorState onRetry={results.retry} />}
+            {results.status === 'done' && results.movies.length === 0 && (
+              <div className="empty-state">
+                <h3>No movies match “{query}”</h3>
+                <p>Try a shorter title or check the spelling.</p>
+              </div>
             )}
-          </>
-        )}
-
-        {status === 'idle' && (
-          <section className="suggestions">
-            <h2>New releases</h2>
-            {suggestionsStatus === 'loading' && <p>Loading...</p>}
-            {suggestionsStatus === 'error' && <p className="error">Couldn't load suggestions.</p>}
-            <MovieGrid movies={suggestions} />
-            {suggestionsStatus === 'done' && suggestionsPage < suggestionsTotalPages && (
-              <button className="load-more" onClick={loadMoreSuggestions} disabled={loadingMoreSuggestions}>
-                {loadingMoreSuggestions ? 'Loading...' : 'Load more'}
-              </button>
-            )}
+            <MovieGrid movies={results.movies} />
+            <LoadMore list={results} />
+          </section>
+        ) : (
+          <section className="now-playing" aria-busy={nowPlaying.status === 'loading'}>
+            <header className="section-head">
+              <h2>In cinemas now</h2>
+            </header>
+            <SlowHint active={nowPlaying.status === 'loading'} />
+            {nowPlaying.status === 'loading' && <MovieGridSkeleton />}
+            {nowPlaying.status === 'error' && <ErrorState onRetry={nowPlaying.retry} />}
+            <MovieGrid movies={nowPlaying.movies} />
+            <LoadMore list={nowPlaying} />
           </section>
         )}
       </div>
-    </>
+    </div>
   );
 }

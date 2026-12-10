@@ -39,6 +39,7 @@ function mapSearchResult(movie) {
     overview: movie.overview,
     rating: movie.vote_average,
     posterUrl: posterUrl(movie.poster_path),
+    backdropUrl: backdropUrl(movie.backdrop_path),
   };
 }
 

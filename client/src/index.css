@@ -1,56 +1,105 @@
 :root {
-  --text: #4b5563;
-  --text-h: #111827;
-  --bg: #f9fafb;
-  --surface: #ffffff;
-  --border: #e5e7eb;
-  --accent: #7c3aed;
-  --accent-h: #6d28d9;
-  --correct: #16a34a;
-  --incorrect: #dc2626;
+  /* Palette: a dark cinema auditorium lit by marquee bulbs */
+  --velvet: #170f15;      /* page background, the darkened theatre */
+  --seat: #211520;        /* raised surfaces */
+  --seat-2: #2b1c28;      /* surfaces on surfaces */
+  --aisle: #3e2b38;       /* borders and dividers */
+  --screen: #f7efe5;      /* headings, primary text */
+  --dust: #c2b1ba;        /* body text */
+  --dim: #9c8894;         /* secondary text */
+  --bulb: #ffb347;        /* accent: marquee bulb */
+  --bulb-hi: #ffc76f;
+  --right: #74dba5;
+  --wrong: #ff7d6e;
 
-  font: 16px/145% system-ui, 'Segoe UI', Roboto, sans-serif;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-}
+  --display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  --body: 'Manrope', system-ui, 'Segoe UI', Roboto, sans-serif;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #d1d5db;
-    --text-h: #f9fafb;
-    --bg: #111318;
-    --surface: #1a1d24;
-    --border: #2e313a;
-    --accent: #a78bfa;
-    --accent-h: #c4b5fd;
-  }
+  --max: 1280px;
+  --gutter: clamp(20px, 4vw, 48px);
+  --header-h: 72px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  font: 500 16px/1.6 var(--body);
+  color: var(--dust);
+  background: var(--velvet);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  scroll-padding-top: calc(var(--header-h) + 16px);
+}
+
 body {
   margin: 0;
+  min-height: 100vh;
   overflow-x: hidden;
+  background: var(--velvet);
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
 h1, h2, h3 {
-  color: var(--text-h);
-  font-weight: 600;
+  color: var(--screen);
+  margin: 0;
+}
+
+p {
+  margin: 0;
 }
 
 a {
-  color: var(--accent);
+  color: var(--bulb);
 }
 
 button {
   font: inherit;
+  color: inherit;
   cursor: pointer;
 }
 
 img {
   max-width: 100%;
   display: block;
+}
+
+::selection {
+  background: var(--bulb);
+  color: var(--velvet);
+}
+
+:focus-visible {
+  outline: 2px solid var(--bulb);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
