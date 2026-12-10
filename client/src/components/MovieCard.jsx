@@ -27,6 +27,7 @@ export default function MovieCard({ movie, index = 0 }) {
             youtubeKey={preview.key}
             visible={preview.phase === 'playing'}
             onReady={preview.onReady}
+            onFail={preview.onFail}
           />
         )}
         {movie.rating > 0 && (

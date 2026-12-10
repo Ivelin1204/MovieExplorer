@@ -13,19 +13,22 @@ const FALLBACK_MS = 5500;
 // through the IFrame API's postMessage protocol (no extra script) to know when
 // the video is really playing, and loops by seeking back instead of using a
 // playlist, which would add previous/next arrows.
-export default function TrailerPreview({ youtubeKey, visible, onReady }) {
+export default function TrailerPreview({ youtubeKey, visible, onReady, onFail }) {
   const frameRef = useRef(null);
   const readyCalled = useRef(false);
   // The parent passes a new function on every render; keep the latest one
   // without restarting the player listeners.
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+  const onFailRef = useRef(onFail);
+  onFailRef.current = onFail;
 
   useEffect(() => {
     const frame = frameRef.current;
     let revealTimer = null;
     let fallbackTimer = null;
     let listenTimer = null;
+    let heardFromPlayer = false;
 
     function send(message) {
       frame?.contentWindow?.postMessage(JSON.stringify(message), YT_ORIGIN);
@@ -45,6 +48,7 @@ export default function TrailerPreview({ youtubeKey, visible, onReady }) {
       } catch {
         return;
       }
+      heardFromPlayer = true;
       const state = data?.event === 'onStateChange' ? data.info : data?.info?.playerState;
       if (state === 1 && !revealTimer) {
         revealTimer = setTimeout(reveal, CHROME_MS); // playing
@@ -62,7 +66,14 @@ export default function TrailerPreview({ youtubeKey, visible, onReady }) {
         tries += 1;
         if (tries > 10 || revealTimer) clearInterval(listenTimer);
       }, 250);
-      fallbackTimer = setTimeout(reveal, FALLBACK_MS);
+      fallbackTimer = setTimeout(() => {
+        if (revealTimer) return; // playing; reveal is on its way
+        // The player answered but never started: autoplay was blocked (some
+        // phones do this). Keep the poster instead of showing a paused video.
+        if (heardFromPlayer) onFailRef.current?.();
+        // No answer at all: the API channel failed, the video likely plays.
+        else reveal();
+      }, FALLBACK_MS);
     }
 
     window.addEventListener('message', onMessage);
