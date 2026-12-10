@@ -1,20 +1,36 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { CloseIcon, ReelIcon, SearchIcon } from './Icons';
+import { CloseIcon, ReelIcon, SearchIcon, StarIcon } from './Icons';
+import useLiveSearch from '../hooks/useLiveSearch';
+import { formatRating } from '../utils/format';
 
 export default function Header() {
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const inputRef = useRef(null);
+  const formRef = useRef(null);
+  const listId = useId();
   const currentQuery = pathname === '/' ? searchParams.get('q') || '' : '';
   const [value, setValue] = useState(currentQuery);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [scrolled, setScrolled] = useState(false);
+  const live = useLiveSearch(value);
 
   // Keep the field in step with the URL (back/forward, clicking the logo).
   useEffect(() => {
     setValue(currentQuery);
   }, [currentQuery]);
+
+  // Close the suggestions whenever the page changes.
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname, currentQuery]);
+
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [live.query, live.status]);
 
   useEffect(() => {
     function onScroll() {
@@ -38,19 +54,62 @@ export default function Header() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  function handleSubmit(e) {
-    e.preventDefault();
+  // Clicking anywhere outside the search closes the suggestions.
+  useEffect(() => {
+    if (!open) return undefined;
+    function onPointerDown(e) {
+      if (!formRef.current?.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [open]);
+
+  function showAll() {
     const q = value.trim();
     if (!q) return;
+    setOpen(false);
     navigate(`/?q=${encodeURIComponent(q)}`);
     inputRef.current?.blur();
   }
 
+  function openMovie(movie) {
+    setOpen(false);
+    setValue('');
+    inputRef.current?.blur();
+    navigate(`/movie/${movie.id}`);
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    if (open && activeIndex >= 0 && live.results[activeIndex]) openMovie(live.results[activeIndex]);
+    else showAll();
+  }
+
+  function handleKeyDown(e) {
+    const count = live.results.length;
+    if (e.key === 'Escape') {
+      if (open) setOpen(false);
+      else e.currentTarget.blur();
+    } else if (e.key === 'ArrowDown' && count) {
+      e.preventDefault();
+      setOpen(true);
+      setActiveIndex((i) => (i + 1) % count);
+    } else if (e.key === 'ArrowUp' && count) {
+      e.preventDefault();
+      setOpen(true);
+      setActiveIndex((i) => (i <= 0 ? count - 1 : i - 1));
+    }
+  }
+
   function clear() {
     setValue('');
+    setOpen(false);
     if (currentQuery) navigate('/');
     inputRef.current?.focus();
   }
+
+  const showPanel = open && live.active;
+  const optionId = (i) => `${listId}-option-${i}`;
 
   return (
     <header className={`site-header${scrolled ? ' site-header--scrolled' : ''}`}>
@@ -60,7 +119,7 @@ export default function Header() {
           <span className="logo__word">Movie Explorer</span>
         </Link>
 
-        <form className="search" role="search" onSubmit={handleSubmit}>
+        <form ref={formRef} className={`search${showPanel ? ' is-open' : ''}`} role="search" onSubmit={handleSubmit}>
           <SearchIcon className="search__icon" />
           <input
             ref={inputRef}
@@ -68,11 +127,19 @@ export default function Header() {
             className="search__input"
             placeholder="Search for a movie"
             aria-label="Search for a movie"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={showPanel}
+            aria-controls={listId}
+            aria-activedescendant={showPanel && activeIndex >= 0 ? optionId(activeIndex) : undefined}
+            autoComplete="off"
             value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') e.currentTarget.blur();
+            onChange={(e) => {
+              setValue(e.target.value);
+              setOpen(true);
             }}
+            onFocus={() => setOpen(true)}
+            onKeyDown={handleKeyDown}
           />
           {value ? (
             <button type="button" className="search__clear" onClick={clear} aria-label="Clear search">
@@ -80,6 +147,70 @@ export default function Header() {
             </button>
           ) : (
             <kbd className="search__hint" aria-hidden="true">/</kbd>
+          )}
+
+          {showPanel && (
+            <div className="search__panel" data-lenis-prevent>
+              {live.status === 'loading' && live.results.length === 0 && (
+                <p className="search__status" role="status">Searching…</p>
+              )}
+              {live.status === 'error' && (
+                <p className="search__status" role="status">Couldn’t reach the movie server. Press Enter to try again.</p>
+              )}
+              {live.status === 'done' && live.results.length === 0 && (
+                <p className="search__status" role="status">No movies match “{live.query}”.</p>
+              )}
+
+              {live.results.length > 0 && (
+                <ul
+                  id={listId}
+                  role="listbox"
+                  aria-label="Matching movies"
+                  className={`search__results${live.status === 'loading' ? ' is-stale' : ''}`}
+                >
+                  {live.results.map((movie, i) => (
+                    <li
+                      key={movie.id}
+                      id={optionId(i)}
+                      role="option"
+                      aria-selected={i === activeIndex}
+                      className={`search__result${i === activeIndex ? ' is-active' : ''}`}
+                      style={{ '--i': i }}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onClick={() => openMovie(movie)}
+                      onMouseEnter={() => setActiveIndex(i)}
+                    >
+                      <span className="search__thumb">
+                        {movie.posterUrl && <img src={movie.posterUrl.replace('/w500/', '/w92/')} alt="" loading="lazy" />}
+                      </span>
+                      <span className="search__text">
+                        <span className="search__title">{movie.title}</span>
+                        <span className="search__meta">
+                          {movie.year || 'Release date unknown'}
+                          {movie.rating > 0 && (
+                            <span className="search__rating">
+                              <StarIcon width={12} height={12} />
+                              {formatRating(movie.rating)}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {live.results.length > 0 && (
+                <button
+                  type="button"
+                  className="search__all"
+                  onPointerDown={(e) => e.preventDefault()}
+                  onClick={showAll}
+                >
+                  See all {live.total > live.results.length ? `${live.total.toLocaleString('en')} ` : ''}results for “{live.query}”
+                </button>
+              )}
+            </div>
           )}
         </form>
       </div>
