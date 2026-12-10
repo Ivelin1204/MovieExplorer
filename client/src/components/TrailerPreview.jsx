@@ -1,27 +1,39 @@
-import { useEffect, useRef } from 'react';
-import { VolumeOffIcon } from './Icons';
+import { useEffect, useRef, useState } from 'react';
+import { VolumeIcon, VolumeOffIcon } from './Icons';
 
 const YT_ORIGIN = 'https://www.youtube-nocookie.com';
 const START_AT = 4; // skip studio logos at the very start
-// After playback starts, YouTube shows its title, pause button and arrows for
-// about three seconds even with controls=0. Keep the video hidden until then.
-const CHROME_MS = 3000;
+// Whenever playback starts (or restarts after buffering), YouTube shows its
+// title, a big pause button and arrows for about three seconds, even with
+// controls=0. The video stays hidden behind the poster until that has gone.
+const CHROME_MS = 3200;
 // If the player never reports back, show it anyway after this long.
 const FALLBACK_MS = 5500;
+const VOLUME = 70;
+
+// Sound stays on for the next previews once you turn it on.
+let soundOn = false;
 
 // Muted, looping YouTube trailer that fills a poster. It talks to the player
-// through the IFrame API's postMessage protocol (no extra script) to know when
-// the video is really playing, and loops by seeking back instead of using a
-// playlist, which would add previous/next arrows.
-export default function TrailerPreview({ youtubeKey, visible, onReady, onFail }) {
+// through the IFrame API's postMessage protocol (no extra script): to know
+// when the video is really playing, to loop by seeking back (a one-video
+// playlist would add previous/next arrows) and to switch the sound.
+export default function TrailerPreview({ youtubeKey, onReady, onFail }) {
   const frameRef = useRef(null);
-  const readyCalled = useRef(false);
-  // The parent passes a new function on every render; keep the latest one
-  // without restarting the player listeners.
+  const [shown, setShown] = useState(false);
+  const [muted, setMuted] = useState(true);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   const onFailRef = useRef(onFail);
   onFailRef.current = onFail;
+  const wantSound = useRef(soundOn);
+
+  function send(func, args = []) {
+    frameRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: 'command', func, args }),
+      YT_ORIGIN
+    );
+  }
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -29,15 +41,49 @@ export default function TrailerPreview({ youtubeKey, visible, onReady, onFail })
     let fallbackTimer = null;
     let listenTimer = null;
     let heardFromPlayer = false;
+    let everShown = false;
+    let isShown = false;
 
-    function send(message) {
-      frame?.contentWindow?.postMessage(JSON.stringify(message), YT_ORIGIN);
+    function show() {
+      revealTimer = null;
+      isShown = true;
+      setShown(true);
+      if (!everShown) {
+        everShown = true;
+        onReadyRef.current();
+      }
     }
 
-    function reveal() {
-      if (readyCalled.current) return;
-      readyCalled.current = true;
-      onReadyRef.current();
+    function hide() {
+      clearTimeout(revealTimer);
+      revealTimer = null;
+      if (isShown) {
+        isShown = false;
+        setShown(false);
+      }
+    }
+
+    function onState(state) {
+      if (state === 1) {
+        clearTimeout(fallbackTimer);
+        if (!isShown && !revealTimer) revealTimer = setTimeout(show, CHROME_MS);
+        if (wantSound.current) {
+          send('unMute');
+          send('setVolume', [VOLUME]);
+        }
+      } else if (state === 0) {
+        hide(); // ended: loop back without showing YouTube's end screen
+        send('seekTo', [START_AT, true]);
+        send('playVideo');
+      } else if (state === 2 && wantSound.current) {
+        // The browser paused it when the sound came on: go back to muted.
+        wantSound.current = false;
+        soundOn = false;
+        send('mute');
+        send('playVideo');
+      } else if (state === 2 || state === 3) {
+        hide(); // paused or buffering: YouTube's controls come back
+      }
     }
 
     function onMessage(e) {
@@ -49,30 +95,31 @@ export default function TrailerPreview({ youtubeKey, visible, onReady, onFail })
         return;
       }
       heardFromPlayer = true;
-      const state = data?.event === 'onStateChange' ? data.info : data?.info?.playerState;
-      if (state === 1 && !revealTimer) {
-        revealTimer = setTimeout(reveal, CHROME_MS); // playing
-      } else if (state === 0) {
-        send({ event: 'command', func: 'seekTo', args: [START_AT, true] }); // ended: loop
-        send({ event: 'command', func: 'playVideo', args: [] });
+      if (data?.event === 'onStateChange') onState(data.info);
+      else if (data?.event === 'infoDelivery' && data.info) {
+        if (typeof data.info.playerState === 'number') onState(data.info.playerState);
+        if (typeof data.info.muted === 'boolean') setMuted(data.info.muted);
       }
     }
 
     function onLoad() {
-      // Ask the player to report its state; repeat a few times in case it was not ready yet.
+      // Ask the player to report back; repeat a few times in case it was not ready yet.
       let tries = 0;
       listenTimer = setInterval(() => {
-        send({ event: 'listening', id: youtubeKey, channel: 'widget' });
+        frame?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'listening', id: youtubeKey, channel: 'widget' }),
+          YT_ORIGIN
+        );
         tries += 1;
-        if (tries > 10 || revealTimer) clearInterval(listenTimer);
+        if (tries > 10 || revealTimer || isShown) clearInterval(listenTimer);
       }, 250);
       fallbackTimer = setTimeout(() => {
-        if (revealTimer) return; // playing; reveal is on its way
+        if (revealTimer || isShown) return;
         // The player answered but never started: autoplay was blocked (some
         // phones do this). Keep the poster instead of showing a paused video.
         if (heardFromPlayer) onFailRef.current?.();
         // No answer at all: the API channel failed, the video likely plays.
-        else reveal();
+        else show();
       }, FALLBACK_MS);
     }
 
@@ -85,7 +132,24 @@ export default function TrailerPreview({ youtubeKey, visible, onReady, onFail })
       clearTimeout(fallbackTimer);
       clearInterval(listenTimer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [youtubeKey]);
+
+  function toggleSound(e) {
+    // The button sits inside the card link: don't open the movie.
+    e.preventDefault();
+    e.stopPropagation();
+    const on = muted;
+    wantSound.current = on;
+    soundOn = on;
+    if (on) {
+      send('unMute');
+      send('setVolume', [VOLUME]);
+    } else {
+      send('mute');
+    }
+    setMuted(!on);
+  }
 
   const params = new URLSearchParams({
     autoplay: '1',
@@ -102,17 +166,26 @@ export default function TrailerPreview({ youtubeKey, visible, onReady, onFail })
   });
 
   return (
-    <div className={`movie-card__preview${visible ? ' is-ready' : ''}`} aria-hidden="true">
+    <div className={`movie-card__preview${shown ? ' is-ready' : ''}`}>
       <iframe
         ref={frameRef}
         src={`${YT_ORIGIN}/embed/${youtubeKey}?${params}`}
         title="Trailer preview"
         tabIndex={-1}
+        aria-hidden="true"
         allow="autoplay; encrypted-media"
       />
-      <span className="movie-card__muted">
-        <VolumeOffIcon width={14} height={14} />
-      </span>
+      <button
+        type="button"
+        className={`movie-card__sound${muted ? '' : ' is-on'}`}
+        onClick={toggleSound}
+        onPointerDown={(e) => e.stopPropagation()}
+        aria-label={muted ? 'Turn trailer sound on' : 'Turn trailer sound off'}
+        aria-pressed={!muted}
+        tabIndex={-1}
+      >
+        {muted ? <VolumeOffIcon width={15} height={15} /> : <VolumeIcon width={15} height={15} />}
+      </button>
     </div>
   );
 }

@@ -25,7 +25,6 @@ export default function MovieCard({ movie, index = 0 }) {
         {(preview.phase === 'loading' || preview.phase === 'playing') && (
           <TrailerPreview
             youtubeKey={preview.key}
-            visible={preview.phase === 'playing'}
             onReady={preview.onReady}
             onFail={preview.onFail}
           />
